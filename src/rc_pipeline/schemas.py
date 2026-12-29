@@ -28,7 +28,7 @@ class StructuredChunk:
     chunk_uid: str
     doc_uid: str
     source_name: str
-    source_kind: str  # guda_verified / discord_card
+    source_kind: str  # verified_companion / discord_card
     seq: int
     category: str
     categories: list[str]
@@ -42,7 +42,7 @@ class StructuredChunk:
 @dataclass
 class NormalizedRoleDoc:
     doc_uid: str
-    source_kind: str  # guda_verified / discord_card
+    source_kind: str  # verified_companion / discord_card
     source_file: str
     card_type: str  # single / multi / world_narrative
     name: str

@@ -130,7 +130,7 @@ def api_request(
     url = base.rstrip("/") + path
     data = None
     headers = {
-        "User-Agent": "role-card-agent-incoming/ody-index (Mozilla-compatible)",
+        "User-Agent": "rolecraft-data-pipeline/ody-index (Mozilla-compatible)",
         "Accept": "application/json",
         "Referer": REFERER,
     }
@@ -284,7 +284,7 @@ def sanitize_name(name: str) -> str:
 
 def head_content_length(url: str, timeout: float = 15.0) -> int | None:
     headers = {
-        "User-Agent": "role-card-agent-incoming/ody-index",
+        "User-Agent": "rolecraft-data-pipeline/ody-index",
         "Referer": REFERER,
         "Accept": "*/*",
     }
@@ -299,7 +299,7 @@ def head_content_length(url: str, timeout: float = 15.0) -> int | None:
 
 def download_url(url: str, timeout: float = 120.0) -> tuple[bytes, str]:
     headers = {
-        "User-Agent": "role-card-agent-incoming/ody-index",
+        "User-Agent": "rolecraft-data-pipeline/ody-index",
         "Referer": REFERER,
         "Accept": "*/*",
     }

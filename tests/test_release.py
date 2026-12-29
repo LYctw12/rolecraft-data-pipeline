@@ -17,8 +17,8 @@ class ReleaseTest(unittest.TestCase):
         self.doc = dict(
             doc_uid="card",
             name="月光",
-            source_kind="guda_verified",
-            raw_stats={"guda_id": 42},
+            source_kind="verified_companion",
+            raw_stats={"companion_id": 42},
             card_type="single",
             genre_tags=["悬疑", "NSFW"],
             body="NSFW",

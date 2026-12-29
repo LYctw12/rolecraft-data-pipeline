@@ -124,8 +124,8 @@ def build_release(doc, chunks, enrich=False, model=""):
     kind = doc["source_kind"]
     uid = doc["doc_uid"]
     stable = (
-        (doc.get("raw_stats") or {}).get("guda_id")
-        if kind == "guda_verified"
+        (doc.get("raw_stats") or {}).get("companion_id")
+        if kind == "verified_companion"
         else doc.get("source_file")
     )
     source_uid = kind + "-" + digest([kind, stable or uid])
@@ -142,7 +142,7 @@ def build_release(doc, chunks, enrich=False, model=""):
         meta = clean_meta(c.get("meta") or {})
         dropped_meta += int(meta != c.get("meta"))
         meta.pop("source_kind", None)
-        if kind == "guda_verified":
+        if kind == "verified_companion":
             meta["quality_score"] = 0.75
         parts.append(
             dict(
@@ -171,7 +171,7 @@ def build_release(doc, chunks, enrich=False, model=""):
             gender=doc.get("gender"),
             genre_tags=doc.get("genre_tags") or [],
             quality_score=0.75
-            if kind == "guda_verified"
+            if kind == "verified_companion"
             else doc.get("quality_score", 0.75),
             triage=triage,
         )
@@ -185,7 +185,7 @@ def build_release(doc, chunks, enrich=False, model=""):
         meta=meta,
         body=body,
         chunks=parts,
-        license="内部业务验证" if kind == "guda_verified" else "社区参考学习",
+        license="结构化人设库" if kind == "verified_companion" else "社区参考学习",
         filter_version=FILTER_VERSION,
         pipeline_version=PIPELINE_VERSION,
     )

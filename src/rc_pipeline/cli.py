@@ -17,7 +17,7 @@ from rc_pipeline.collectors.discord_collector import (
 )
 from rc_pipeline.exporters.local_importer import import_doc_via_local_rolecraft
 from rc_pipeline.exporters.rolecraft_client import push_jsonl_to_rolecraft
-from rc_pipeline.parsers.guda_sql_parser import parse_guda_sql_file
+from rc_pipeline.parsers.companion_sql_parser import parse_companion_sql_file
 from rc_pipeline.parsers.png_charx_parser import parse_discord_cards_dir
 from rc_pipeline.schemas import NormalizedRoleDoc, QuarantineRecord, StructuredChunk
 
@@ -33,21 +33,21 @@ def _write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
 
 
 def run_all(
-    guda_sql: Path | None,
+    companion_sql: Path | None,
     discord_dir: Path | None,
     enable_llm_review: bool = False,
     filter_nsfw: bool = True,
 ) -> dict[str, Any]:
-    guda_docs: list[NormalizedRoleDoc] = []
+    companion_docs: list[NormalizedRoleDoc] = []
     discord_docs: list[NormalizedRoleDoc] = []
     quarantined: list[QuarantineRecord] = []
 
-    if guda_sql and guda_sql.exists():
-        g_docs, g_q = parse_guda_sql_file(
-            guda_sql, only_active_state=True, exclude_multi_role=True
+    if companion_sql and companion_sql.exists():
+        c_docs, c_q = parse_companion_sql_file(
+            companion_sql, only_active_state=True, exclude_multi_role=True
         )
-        guda_docs.extend(g_docs)
-        quarantined.extend(g_q)
+        companion_docs.extend(c_docs)
+        quarantined.extend(c_q)
 
     llm_cfg = {
         "base_url": os.getenv("LLM_BASE_URL", ""),
@@ -63,7 +63,7 @@ def run_all(
         discord_docs.extend(d_docs)
         quarantined.extend(d_q)
 
-    all_docs = guda_docs + discord_docs
+    all_docs = companion_docs + discord_docs
     all_chunks: list[StructuredChunk] = []
     nsfw_stats: dict[str, Any] = {"total": 0, "by_source": {}, "by_doc": {}}
     for doc in all_docs:
@@ -72,7 +72,8 @@ def run_all(
         )
 
     _write_jsonl(
-        DATA_DIR / "normalized" / "guda_docs.jsonl", [d.to_dict() for d in guda_docs]
+        DATA_DIR / "normalized" / "companion_docs.jsonl",
+        [d.to_dict() for d in companion_docs],
     )
     _write_jsonl(
         DATA_DIR / "normalized" / "discord_docs.jsonl",
@@ -102,7 +103,7 @@ def run_all(
         nsfw_stats["by_doc"].items(), key=lambda pair: pair[1], reverse=True
     )[:15]
     report = {
-        "guda_accepted": len(guda_docs),
+        "companion_accepted": len(companion_docs),
         "discord_accepted": len(discord_docs),
         "total_accepted_docs": len(all_docs),
         "total_quarantined": len(quarantined),
@@ -139,13 +140,13 @@ def main() -> None:
 
     p_run = sub.add_parser("run-all", help="执行双源清洗、分诊与 11 维切片")
     p_run.add_argument(
-        "--guda-sql", default=os.getenv("GUDA_SQL_PATH", r"e:\文档\咕搭恋陪人设.txt")
+        "--companion-sql", default=os.getenv("COMPANION_SQL_PATH", "")
     )
     p_run.add_argument(
         "--discord-dir",
         default=os.getenv(
             "DISCORD_CARDS_DIR",
-            r"D:\project\scienjoy\metaverse\role-card-agent-incoming\cards",
+            str(DEFAULT_INCOMING_ROOT / "cards"),
         ),
     )
     p_run.add_argument("--enable-llm-review", action="store_true")
@@ -200,7 +201,7 @@ def main() -> None:
     args = parser.parse_args()
     if args.cmd == "run-all":
         report = run_all(
-            guda_sql=Path(args.guda_sql) if args.guda_sql else None,
+            companion_sql=Path(args.companion_sql) if args.companion_sql else None,
             discord_dir=Path(args.discord_dir) if args.discord_dir else None,
             enable_llm_review=args.enable_llm_review,
             filter_nsfw=not args.allow_nsfw,
@@ -213,7 +214,7 @@ def main() -> None:
             parser.error("--limit 不可为负数")
         res = push_jsonl_to_rolecraft(
             normalized_files=[
-                DATA_DIR / "normalized" / "guda_docs.jsonl",
+                DATA_DIR / "normalized" / "companion_docs.jsonl",
                 DATA_DIR / "normalized" / "discord_docs.jsonl",
             ],
             chunks_file=DATA_DIR / "chunks" / "all_chunks.jsonl",

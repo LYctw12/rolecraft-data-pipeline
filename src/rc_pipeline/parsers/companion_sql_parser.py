@@ -5,10 +5,10 @@ import re
 from pathlib import Path
 from typing import Any
 
-from rc_pipeline.cleaners.markup_cleaner import count_cjk, strip_guda_boilerplate
+from rc_pipeline.cleaners.markup_cleaner import count_cjk, strip_companion_boilerplate
 from rc_pipeline.schemas import DialogueExample, NormalizedRoleDoc, QuarantineRecord
 
-# 双人/多角色机制卡特征（按用户确认：咕搭恋陪中剔除双人/多角色机制卡）
+# 双人/多角色机制卡特征（仅入库单人角色，剔除双人/多角色机制卡）
 _MULTI_ROLE_PATTERNS = (
     re.compile(r"##\s*双人回复机制"),
     re.compile(r"必须输出两个角色的反"),
@@ -92,8 +92,8 @@ def parse_insert_line(line: str) -> dict[str, Any] | None:
     return dict(zip(cols, vals))
 
 
-def _split_guda_sections(prompt_body: str) -> dict[str, str]:
-    """兼容咕搭两套主流模板：【标题】块 与 **1.基础信息** / **性格特点** Markdown 块。"""
+def _split_companion_sections(prompt_body: str) -> dict[str, str]:
+    """兼容两套主流结构化模板：【标题】块 与 **1.基础信息** / **性格特点** Markdown 块。"""
     sections: dict[str, list[str]] = {}
     # 识别独立行标题：【xxx】 或 **xxx：** 或 ## xxx
     header_re = re.compile(
@@ -152,10 +152,10 @@ def _extract_examples(text: str) -> list[DialogueExample]:
     return examples
 
 
-DEFAULT_GUDA_QUALITY_SCORE = 0.75
+DEFAULT_COMPANION_QUALITY_SCORE = 0.75
 
 
-def _is_multi_role_guda(name: str, tags_str: str, prompt_body: str) -> str | None:
+def _is_multi_role_companion(name: str, tags_str: str, prompt_body: str) -> str | None:
     if any(p.search(prompt_body) for p in _MULTI_ROLE_PATTERNS):
         return "命中双人/多角色回复机制"
     if any(k in tags_str for k in ("双男主", "双女主", "群像", "多角色", "合集")):
@@ -165,7 +165,7 @@ def _is_multi_role_guda(name: str, tags_str: str, prompt_body: str) -> str | Non
     return None
 
 
-def parse_guda_sql_file(
+def parse_companion_sql_file(
     sql_path: Path,
     only_active_state: bool = True,
     exclude_multi_role: bool = True,
@@ -181,7 +181,7 @@ def parse_guda_sql_file(
         if not row:
             quarantined.append(
                 QuarantineRecord(
-                    source_kind="guda_verified",
+                    source_kind="verified_companion",
                     source_file=f"{sql_path.name}:L{line_no}",
                     name=f"line_{line_no}",
                     reason_code="sql_parse_error",
@@ -198,7 +198,7 @@ def parse_guda_sql_file(
         if only_active_state and state != 1:
             quarantined.append(
                 QuarantineRecord(
-                    source_kind="guda_verified",
+                    source_kind="verified_companion",
                     source_file=f"{sql_path.name}:L{line_no}",
                     name=name or f"id_{row.get('id')}",
                     reason_code="inactive_state",
@@ -208,13 +208,13 @@ def parse_guda_sql_file(
             )
             continue
 
-        clean_prompt = strip_guda_boilerplate(raw_prompt)
+        clean_prompt = strip_companion_boilerplate(raw_prompt)
         if exclude_multi_role:
-            multi_reason = _is_multi_role_guda(name, tags_raw, clean_prompt)
+            multi_reason = _is_multi_role_companion(name, tags_raw, clean_prompt)
             if multi_reason:
                 quarantined.append(
                     QuarantineRecord(
-                        source_kind="guda_verified",
+                        source_kind="verified_companion",
                         source_file=f"{sql_path.name}:L{line_no}",
                         name=name,
                         reason_code="multi_role_excluded",
@@ -227,7 +227,7 @@ def parse_guda_sql_file(
         if count_cjk(clean_prompt) < 120:
             quarantined.append(
                 QuarantineRecord(
-                    source_kind="guda_verified",
+                    source_kind="verified_companion",
                     source_file=f"{sql_path.name}:L{line_no}",
                     name=name,
                     reason_code="low_narrative",
@@ -237,7 +237,7 @@ def parse_guda_sql_file(
             )
             continue
 
-        sections = _split_guda_sections(clean_prompt)
+        sections = _split_companion_sections(clean_prompt)
         blurb = str(row.get("blurb") or "").strip()
         backstory = str(row.get("backstory") or "").strip()
         opening_line = str(row.get("opening_line") or "").strip()
@@ -344,13 +344,13 @@ def parse_guda_sql_file(
 
         chat_rounds = int(row.get("chat_round_count") or 0)
         chat_users = int(row.get("chat_user_count") or 0)
-        q_score = DEFAULT_GUDA_QUALITY_SCORE
+        q_score = DEFAULT_COMPANION_QUALITY_SCORE
 
-        digest = hashlib.sha256(f"guda:{row.get('id')}:{name}".encode("utf-8")).hexdigest()[:16]
+        digest = hashlib.sha256(f"companion:{row.get('id')}:{name}".encode("utf-8")).hexdigest()[:16]
         docs.append(
             NormalizedRoleDoc(
-                doc_uid=f"guda_{row.get('id')}_{digest}",
-                source_kind="guda_verified",
+                doc_uid=f"companion_{row.get('id')}_{digest}",
+                source_kind="verified_companion",
                 source_file=f"{sql_path.name}:L{line_no}",
                 card_type="single",
                 name=name,
@@ -373,7 +373,7 @@ def parse_guda_sql_file(
                 notes="\n\n".join(notes_parts).strip(),
                 quality_score=q_score,
                 raw_stats={
-                    "guda_id": row.get("id"),
+                    "companion_id": row.get("id"),
                     "uid": row.get("uid"),
                     "chat_user_count": chat_users,
                     "chat_round_count": chat_rounds,
@@ -384,7 +384,7 @@ def parse_guda_sql_file(
                     "card_type": "single",
                     "confidence": 0.98,
                     "needs_llm_review": False,
-                    "reasons": ["咕搭线上启用单人恋陪角色"],
+                    "reasons": ["结构化SQL启用单人角色"],
                 },
             )
         )

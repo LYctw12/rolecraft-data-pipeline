@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from pathlib import Path
 from typing import Any
 
-DEFAULT_ROLECRAFT_SERVER = Path(r"E:\pm\prd\rolecraft-ai\server")
+DEFAULT_ROLECRAFT_SERVER = Path(
+    os.environ.get("ROLECRAFT_SERVER_DIR")
+    or Path(__file__).resolve().parents[4] / "rolecraft-ai" / "server"
+)
 
 
 def _render_doc_body(doc: dict[str, Any]) -> str:
@@ -44,7 +48,7 @@ def import_doc_via_local_rolecraft(
         "username": username,
         "name": doc["name"],
         "source_kind": doc["source_kind"],
-        "license": "内部业务验证" if doc["source_kind"] == "guda_verified" else "社区参考学习",
+        "license": "结构化人设库" if doc["source_kind"] == "verified_companion" else "社区参考学习",
         "doc_uid": doc["doc_uid"],
         "meta": {
             "card_type": doc.get("card_type"),

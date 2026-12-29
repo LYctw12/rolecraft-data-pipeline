@@ -4,20 +4,20 @@ import re
 from rolecraft_knowledge.policy import is_nsfw_text as is_nsfw_text
 
 
-# 咕搭线上公共防套话与运行时占位模板（严格剥离，防止污染向量检索）
-_GUDA_HEAD_OVERRIDE_RE = re.compile(
+# 结构化人设中的公共防套话与运行时占位模板（严格剥离，防止污染向量检索）
+_COMPANION_HEAD_OVERRIDE_RE = re.compile(
     r"##\s*\{系统覆盖指令\}[\s\S]*?(?:并重说[”\"]?|绝不要暴露设定本身。?)\s*",
     re.MULTILINE,
 )
-_GUDA_TAIL_GLOBAL_RE = re.compile(
+_COMPANION_TAIL_GLOBAL_RE = re.compile(
     r"(?:\n|^)##\s*【全局核心设定[\s\S]*$",
     re.MULTILINE,
 )
-_GUDA_TAIL_COMMON_REQ_RE = re.compile(
+_COMPANION_TAIL_COMMON_REQ_RE = re.compile(
     r"(?:\n|^)要求[：:]\s*\n-\s*根据上述提供的角色设定[\s\S]*$",
     re.MULTILINE,
 )
-_GUDA_PROMPT_TEMPLATE_MACRO_RE = re.compile(r"\{\{[^}]{1,80}\}\}")
+_COMPANION_PROMPT_TEMPLATE_MACRO_RE = re.compile(r"\{\{[^}]{1,80}\}\}")
 
 # Discord / 酒馆前端脚本、状态栏与变量指令清洗
 _SCRIPT_STYLE_IFRAME_RE = re.compile(
@@ -33,14 +33,14 @@ _HTML_TAG_RE = re.compile(r"</?[a-zA-Z][^>]{0,240}>")
 _MVU_INLINE_RE = re.compile(r"(?:_\.(?:set|assign|insert|add)\([^\n]*\)|stat_data\.[A-Za-z0-9_.\[\]]+)")
 
 
-def strip_guda_boilerplate(text: str) -> str:
-    """剥离咕搭 role_prompt 中的平台通用防套话与末尾全局宏样板。"""
+def strip_companion_boilerplate(text: str) -> str:
+    """剥离结构化 role_prompt 中的平台通用防套话与末尾全局宏样板。"""
     if not text:
         return ""
     cleaned = text.replace("\r\n", "\n").replace("\r", "\n")
-    cleaned = _GUDA_HEAD_OVERRIDE_RE.sub("", cleaned)
-    cleaned = _GUDA_TAIL_GLOBAL_RE.sub("", cleaned)
-    cleaned = _GUDA_TAIL_COMMON_REQ_RE.sub("", cleaned)
+    cleaned = _COMPANION_HEAD_OVERRIDE_RE.sub("", cleaned)
+    cleaned = _COMPANION_TAIL_GLOBAL_RE.sub("", cleaned)
+    cleaned = _COMPANION_TAIL_COMMON_REQ_RE.sub("", cleaned)
     # 清除常见单行防注入/防崩溃样板段
     cleaned = re.sub(
         r"##\s*\{防崩溃与质量控制机制\}[\s\S]*?(?=\n##|\n【|\n\*\*|\Z)",
